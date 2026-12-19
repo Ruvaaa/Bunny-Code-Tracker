@@ -176,6 +176,13 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
+    context.subscriptions.push(
+        vscode.commands.registerCommand(
+            'bunny-code-tracker.selectCompanion',
+            () => chooseCompanion()
+        )
+    );
+
     // Auto start: bring the bunny up as soon as VS Code opens (can be turned off
     // in settings). If no editor is open yet, the loop picks one up when it is.
     const autoStart = vscode.workspace
@@ -234,6 +241,38 @@ export function activate(context: vscode.ExtensionContext) {
             }
         })
     );
+}
+
+async function chooseCompanion() {
+    const config = vscode.workspace.getConfiguration('bunnyCodeTracker');
+    const current = config.get<Companion>('companion', 'white');
+    const choices: Array<vscode.QuickPickItem & { value: Companion }> = [
+        { label: 'White bunny', value: 'white' },
+        { label: 'Black bunny', value: 'black' },
+        { label: 'Brown bunny', value: 'brown' },
+        { label: 'Hedgehog', value: 'hedgehog' }
+    ];
+
+    const selected = await vscode.window.showQuickPick(
+        choices.map(choice => ({
+            ...choice,
+            description: choice.value === current ? 'Current companion' : undefined
+        })),
+        { placeHolder: 'Choose your cursor companion' }
+    );
+
+    if (!selected || selected.value === current) {
+        return;
+    }
+
+    const settings = config.inspect<Companion>('companion');
+    const target = settings?.workspaceFolderValue !== undefined
+        ? vscode.ConfigurationTarget.WorkspaceFolder
+        : settings?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace
+            : vscode.ConfigurationTarget.Global;
+
+    await config.update('companion', selected.value, target);
 }
 
 

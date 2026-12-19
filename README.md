@@ -26,7 +26,7 @@ Once Installed, you'll see a button on the status bar below your IDE that says "
 
 ## Features
 
-* Pixel-art bunny companion
+* Pixel-art bunny companion in white, black, or brown, plus a hedgehog
 * Follows your cursor as you move through your code
 * Designed specifically for VS Code
 * Lightweight and simple
@@ -75,8 +75,14 @@ By default, the bunny stops 64 pixels away from the cursor so it doesn't cover
 the insertion point. Adjust **Bunny Code Tracker: Cursor Distance** in VS Code
 Settings (0-300 pixels) to change the gap.
 
-Choose **Bunny Code Tracker: Companion** in Settings to use the white, black,
-or brown bunny, or the hedgehog. The standalone preview accepts
+### Choose your companion
+
+Open the Command Palette with **Ctrl+Shift+P** (or **Cmd+Shift+P** on macOS),
+run **Bunny Code Tracker: Choose Companion**, then select the white, black, or
+brown bunny, or the hedgehog. Your choice is saved in VS Code settings.
+
+You can also select **Bunny Code Tracker: Companion** in Settings. The
+standalone preview accepts
 `--companion=black`, `--companion=brown`, or `--companion=hedgehog` when running
 `npm run bunny:test`.
 

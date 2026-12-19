@@ -2,7 +2,7 @@
   "name": "bunny-code-tracker",
   "displayName": "Bunny Code Tracker",
   "description": "A bunny that follows your cursor around VS Code",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "icon": "icon.png",
   "publisher": "Ruvaaaaaa",
   "repository": {
@@ -24,6 +24,10 @@
       {
         "command": "bunny-code-tracker.start",
         "title": "Bunny Code Tracker: Toggle"
+      },
+      {
+        "command": "bunny-code-tracker.selectCompanion",
+        "title": "Bunny Code Tracker: Choose Companion"
       }
     ],
     "configuration": {
