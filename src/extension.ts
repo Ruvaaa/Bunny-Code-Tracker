@@ -36,9 +36,9 @@ const DEFAULT_CURSOR_DISTANCE_PX = 64;
 type Companion = 'white' | 'black' | 'brown' | 'hedgehog';
 const COMPANION_SPRITE_FOLDERS: Record<Companion, string[]> = {
     white: ['bunny', 'inline_cropped'],
-    black: ['bunny-black', 'black'],
-    brown: ['bunny-brown', 'brown'],
-    hedgehog: ['hedgehog']
+    black: ['bunny-black', 'inline_cropped'],
+    brown: ['bunny-brown', 'inline_cropped'],
+    hedgehog: ['hedgehog', 'inline_cropped']
 };
 
 const RUN_SPEED_MAX = 520;       // px / second
@@ -668,7 +668,6 @@ function render(slots: Slot[], arc: number) {
     const scale = Math.round(scaleNow * 20) / 20;
 
     const flipped = (facing === 'right') !== FACES_RIGHT;
-    const spriteScale = companion === 'white' ? 1 : 1.5;
     const key = `${companion}-${anim}-${frame}`;
 
     const sig = `${key}|${pos.line}|${pos.character}|${dx}|${dy}|${scale}|${flipped}`;
@@ -692,8 +691,7 @@ function render(slots: Slot[], arc: number) {
                     margin: `0 0 0 ${-SIZE_PX / 2 + dx}px`,
                     textDecoration:
                         `none; transform: translateY(${dy}px)` +
-                        ` scale(${flipped ? -scale * spriteScale : scale * spriteScale},` +
-                        ` ${scale * spriteScale});`
+                        ` scale(${flipped ? -scale : scale}, ${scale});`
                 }
             }
         }
