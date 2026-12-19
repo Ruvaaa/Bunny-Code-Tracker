@@ -2,7 +2,7 @@
   "name": "bunny-code-tracker",
   "displayName": "Bunny Code Tracker",
   "description": "A bunny that follows your cursor around VS Code",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "icon": "icon.png",
   "publisher": "Ruvaaaaaa",
   "repository": {
@@ -33,6 +33,25 @@
           "type": "boolean",
           "default": true,
           "description": "Show the bunny automatically when VS Code opens."
+        },
+        "bunnyCodeTracker.cursorDistance": {
+          "type": "number",
+          "default": 64,
+          "minimum": 0,
+          "maximum": 300,
+          "description": "Keep the bunny this many pixels away from the cursor."
+        },
+        "bunnyCodeTracker.companion": {
+          "type": "string",
+          "enum": ["white", "black", "brown", "hedgehog"],
+          "enumDescriptions": [
+            "Use the original white bunny.",
+            "Use the black bunny.",
+            "Use the brown bunny.",
+            "Use the hedgehog."
+          ],
+          "default": "white",
+          "description": "Choose the companion that follows the cursor."
         }
       }
     }

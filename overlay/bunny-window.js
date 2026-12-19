@@ -67,8 +67,16 @@ function createWindow() {
 
     bunnyWindow.setIgnoreMouseEvents(true);
 
+    const requestedCompanion = process.argv
+        .find(argument => argument.startsWith("--companion="))
+        ?.split("=")[1];
+    const companion = ["black", "brown", "hedgehog"].includes(requestedCompanion)
+        ? requestedCompanion
+        : "white";
+
     bunnyWindow.loadFile(
-        path.join(__dirname, "bunny.html")
+        path.join(__dirname, "bunny.html"),
+        { query: { companion } }
     );
 
     bunnyWindow.setPosition(bunnyX, bunnyY);

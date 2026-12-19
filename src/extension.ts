@@ -29,8 +29,17 @@ const MAX_OUTPUT_TEXT_LINES = 30; // VS Code collapses long text outputs after ~
 
 const LOOP_MS = 33;              // ~30 updates per second
 const REACTION_MS = 400;         // delay before the bunny "notices" the cursor moved
-const IDLE_RADIUS_PX = 22;       // close enough -> stop and idle
+const ARRIVAL_TOLERANCE_PX = 2;
 const RUN_DISTANCE_PX = 280;     // farther than this -> run, otherwise hop
+const DEFAULT_CURSOR_DISTANCE_PX = 64;
+
+type Companion = 'white' | 'black' | 'brown' | 'hedgehog';
+const COMPANION_SPRITE_FOLDERS: Record<Companion, string[]> = {
+    white: ['bunny', 'inline_cropped'],
+    black: ['bunny-black', 'black'],
+    brown: ['bunny-brown', 'brown'],
+    hedgehog: ['hedgehog']
+};
 
 const RUN_SPEED_MAX = 520;       // px / second
 const RUN_SPEED_MIN = 160;
@@ -55,6 +64,18 @@ const ANIMATIONS = {
 type AnimName = keyof typeof ANIMATIONS;
 type Dir = 'left' | 'right';
 
+function animationDefinition(name: AnimName) {
+    if (companion === 'hedgehog') {
+        if (name === 'hop') {
+            return { ...ANIMATIONS.hop, prefix: 'roll' };
+        }
+        if (name === 'run') {
+            return { ...ANIMATIONS.run, prefix: 'walk', count: 6 };
+        }
+    }
+    return ANIMATIONS[name];
+}
+
 /** One block of text in the bunny's "world": a whole file, or one notebook cell. */
 interface Slot {
     doc: vscode.TextDocument;
@@ -74,6 +95,7 @@ const EXIT_PX = 10;              // how far below a cell's last line (+ half a l
 // State
 // ---------------------------------------------------------------
 let spriteFolder: vscode.Uri;
+let companion: Companion = 'white';
 let bunnyVisible = false;
 let loopTimer: NodeJS.Timeout | undefined;
 let statusItem: vscode.StatusBarItem | undefined;
@@ -108,6 +130,7 @@ let awake = false;
 let lastFrameAt = 0;
 let lastTick = 0;
 let cursorMovedAt = 0;
+let cursorDistancePx = DEFAULT_CURSOR_DISTANCE_PX;
 
 let hopping = false;
 let hopStart = 0;
@@ -131,11 +154,9 @@ let outputHeightCache = new WeakMap<vscode.NotebookCellOutput, number>();
 
 export function activate(context: vscode.ExtensionContext) {
 
-    spriteFolder = vscode.Uri.joinPath(
-        context.extensionUri, 'assets', 'bunny', 'inline_cropped'
-    );
-
+    readCompanion(context);
     readMetrics();
+    readCursorDistance();
 
     context.subscriptions.push({ dispose: disposeAll });
 
@@ -204,6 +225,13 @@ export function activate(context: vscode.ExtensionContext) {
             ) {
                 readMetrics();
             }
+            if (e.affectsConfiguration('bunnyCodeTracker.cursorDistance')) {
+                readCursorDistance();
+                cursorMovedAt = Date.now();
+            }
+            if (e.affectsConfiguration('bunnyCodeTracker.companion')) {
+                readCompanion(context);
+            }
         })
     );
 }
@@ -236,6 +264,22 @@ function updateStatusItem() {
         : 'Click to show the bunny in this window';
 }
 
+function readCompanion(context: vscode.ExtensionContext) {
+    const configuredColor = vscode.workspace
+        .getConfiguration('bunnyCodeTracker')
+        .get<string>('companion', 'white');
+    companion = configuredColor === 'black' ||
+        configuredColor === 'brown' ||
+        configuredColor === 'hedgehog'
+        ? configuredColor
+        : 'white';
+
+    spriteFolder = vscode.Uri.joinPath(
+        context.extensionUri, 'assets', ...COMPANION_SPRITE_FOLDERS[companion]
+    );
+    lastSig = '';
+}
+
 
 // ---------------------------------------------------------------
 // Editor metrics
@@ -260,6 +304,16 @@ function readMetrics() {
 
     // Output heights depend on lineH
     outputHeightCache = new WeakMap();
+}
+
+function readCursorDistance() {
+    const distance = vscode.workspace
+        .getConfiguration('bunnyCodeTracker')
+        .get<number>('cursorDistance', DEFAULT_CURSOR_DISTANCE_PX);
+
+    cursorDistancePx = Number.isFinite(distance)
+        ? Math.max(0, Math.min(300, distance))
+        : DEFAULT_CURSOR_DISTANCE_PX;
 }
 
 
@@ -575,7 +629,8 @@ function render(slots: Slot[], arc: number) {
     const scale = Math.round(scaleNow * 20) / 20;
 
     const flipped = (facing === 'right') !== FACES_RIGHT;
-    const key = `${anim}-${frame}`;
+    const spriteScale = companion === 'white' ? 1 : 1.5;
+    const key = `${companion}-${anim}-${frame}`;
 
     const sig = `${key}|${pos.line}|${pos.character}|${dx}|${dy}|${scale}|${flipped}`;
     if (sig === lastSig) {
@@ -583,7 +638,7 @@ function render(slots: Slot[], arc: number) {
     }
     lastSig = sig;
 
-    const def = ANIMATIONS[anim];
+    const def = animationDefinition(anim);
     const uri = vscode.Uri.joinPath(
         spriteFolder, `${def.prefix}-${frame + 1}.png`
     );
@@ -598,7 +653,8 @@ function render(slots: Slot[], arc: number) {
                     margin: `0 0 0 ${-SIZE_PX / 2 + dx}px`,
                     textDecoration:
                         `none; transform: translateY(${dy}px)` +
-                        ` scale(${flipped ? -scale : scale}, ${scale});`
+                        ` scale(${flipped ? -scale * spriteScale : scale * spriteScale},` +
+                        ` ${scale * spriteScale});`
                 }
             }
         }
@@ -641,15 +697,19 @@ function spawnBunny(editor: vscode.TextEditor | undefined) {
     bunnyNotebook = scope.notebook;
     bunnyDoc = editor.document;
 
-    // Appear right at the cursor
+    // Appear beside the cursor, rather than covering it.
     const slots = getSlots();
     const index = slotIndexFor(slots, editor.document);
 
     if (index >= 0) {
         const cursor = editor.selection.active;
         targetIndex = index;
-        x = targetX = Math.max(cursor.character * charW, MIN_X);
+        targetX = Math.max(cursor.character * charW, MIN_X);
         y = targetY = slots[index].top + cursor.line * lineH;
+        x = targetX - cursorDistancePx;
+        if (x < MIN_X) {
+            x = targetX + cursorDistancePx;
+        }
         render(slots, 0);
     }
 }
@@ -733,7 +793,8 @@ function loop() {
         arc = Math.sin(air * Math.PI) * hopArc;
 
         // Sprite frames follow the hop's progress
-        frame = Math.min(ANIMATIONS.hop.count - 1, Math.floor(p * ANIMATIONS.hop.count));
+        const hopAnimation = animationDefinition('hop');
+        frame = Math.min(hopAnimation.count - 1, Math.floor(p * hopAnimation.count));
 
         if (p >= 1) {
             hopping = false;
@@ -750,6 +811,7 @@ function loop() {
         const dx = targetX - x;
         const dy = targetY - y;
         const dist = Math.sqrt(dx * dx + dy * dy);
+        const remainingDistance = Math.max(0, dist - cursorDistancePx);
 
         if (Math.abs(dx) >= 4) {
             facing = dx < 0 ? 'left' : 'right';
@@ -765,7 +827,7 @@ function loop() {
             !!current &&
             (current.rel < 0 || current.rel > current.slot.height - lineH);
 
-        if (dist < IDLE_RADIUS_PX) {
+        if (remainingDistance <= ARRIVAL_TOLERANCE_PX) {
 
             // Close enough: settle down
             awake = false;
@@ -783,7 +845,7 @@ function loop() {
 
                 setAnim('idle', now);
 
-            } else if (dist >= RUN_DISTANCE_PX || crossing || atEdge) {
+            } else if (remainingDistance >= RUN_DISTANCE_PX || crossing || atEdge) {
 
                 // Far away, or another cell: always RUN. (A hop would carry it
                 // out of sight in the middle of the gap and look like teleporting.)
@@ -791,15 +853,24 @@ function loop() {
 
                 const speed = Math.min(
                     RUN_SPEED_MAX,
-                    Math.max(RUN_SPEED_MIN, dist * 3)
+                    Math.max(RUN_SPEED_MIN, remainingDistance * 3)
                 );
                 const maxDelta = RUN_ACCEL * dt;
 
                 vx = approach(vx, (dx / dist) * speed, maxDelta);
                 vy = approach(vy, (dy / dist) * speed, maxDelta);
 
-                x += vx * dt;
-                y += vy * dt;
+                const moveX = vx * dt;
+                const moveY = vy * dt;
+                const moveDistance = Math.sqrt(moveX * moveX + moveY * moveY);
+                const moveScale = moveDistance > remainingDistance
+                    ? remainingDistance / moveDistance
+                    : 1;
+                x += moveX * moveScale;
+                y += moveY * moveScale;
+                if (moveScale < 1) {
+                    vx = vy = 0;
+                }
 
                 // The bunny can only be drawn inside a cell editor, so the gap and
                 // outputs between cells are invisible. Skip over them: the bunny
@@ -816,8 +887,8 @@ function loop() {
                 if (now < restUntil) {
                     setAnim('idle', now);
                 } else {
-                    // Land on the cursor if it's close, otherwise take a full hop.
-                    const step = Math.min(HOP_DISTANCE_PX, dist);
+                    // Stop at the configured gap instead of hopping onto the cursor.
+                    const step = Math.min(HOP_DISTANCE_PX, remainingDistance);
 
                     // Shorter hops are lower and quicker, like a real bunny's
                     const ratio = step / HOP_DISTANCE_PX;
@@ -844,7 +915,7 @@ function loop() {
 
     // Idle / run cycle their frames on a timer (hop is driven by progress)
     if (anim !== 'hop') {
-        const def = ANIMATIONS[anim];
+        const def = animationDefinition(anim);
         if (now - lastFrameAt >= def.frameMs) {
             frame = (frame + 1) % def.count;
             lastFrameAt = now;

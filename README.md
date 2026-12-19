@@ -69,6 +69,17 @@ Line 63 → Line 2
 
 The bunny moves with you.
 
+### Cursor distance
+
+By default, the bunny stops 64 pixels away from the cursor so it doesn't cover
+the insertion point. Adjust **Bunny Code Tracker: Cursor Distance** in VS Code
+Settings (0-300 pixels) to change the gap.
+
+Choose **Bunny Code Tracker: Companion** in Settings to use the white, black,
+or brown bunny, or the hedgehog. The standalone preview accepts
+`--companion=black`, `--companion=brown`, or `--companion=hedgehog` when running
+`npm run bunny:test`.
+
 ---
 
 ## Bunny States

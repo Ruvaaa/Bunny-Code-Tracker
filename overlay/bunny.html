@@ -68,37 +68,36 @@
         const bunny =
             document.getElementById("bunny");
 
+        const companion =
+            new URLSearchParams(window.location.search).get("companion");
 
-        const animations = {
+        const assetFolder =
+            companion === "hedgehog"
+                ? "../assets/hedgehog/"
+                : companion === "black"
+                ? "../assets/bunny-black/black/"
+                : companion === "brown"
+                    ? "../assets/bunny-brown/brown/"
+                    : "../assets/bunny/";
 
-            idle: [
-                "idle-1.png",
-                "idle-2.png",
-                "idle-3.png",
-                "idle-4.png"
-            ],
+        const animationFrames =
+            companion === "hedgehog"
+                ? {
+                    idle: ["idle-1.png", "idle-2.png", "idle-3.png", "idle-4.png"],
+                    hop: ["roll-1.png", "roll-2.png", "roll-3.png", "roll-4.png", "roll-5.png", "roll-6.png"],
+                    run: ["walk-1.png", "walk-2.png", "walk-3.png", "walk-4.png", "walk-5.png", "walk-6.png"]
+                }
+                : {
+                    idle: ["idle-1.png", "idle-2.png", "idle-3.png", "idle-4.png"],
+                    hop: ["hop-1.png", "hop-2.png", "hop-3.png", "hop-4.png", "hop-5.png", "hop-6.png"],
+                    run: ["run-1.png", "run-2.png", "run-3.png", "run-4.png", "run-5.png", "run-6.png", "run-7.png", "run-8.png"]
+                };
 
-            hop: [
-                "hop-1.png",
-                "hop-2.png",
-                "hop-3.png",
-                "hop-4.png",
-                "hop-5.png",
-                "hop-6.png"
-            ],
+        bunny.src =
+            assetFolder + "idle-1.png";
 
-            run: [
-                "run-1.png",
-                "run-2.png",
-                "run-3.png",
-                "run-4.png",
-                "run-5.png",
-                "run-6.png",
-                "run-7.png",
-                "run-8.png"
-            ]
 
-        };
+        const animations = animationFrames;
 
 
         let currentAnimation =
@@ -140,7 +139,7 @@
 
 
             bunny.src =
-                "../assets/bunny/" +
+                assetFolder +
                 frames[frame];
 
 
@@ -158,7 +157,7 @@
 
 
                     bunny.src =
-                        "../assets/bunny/" +
+                        assetFolder +
                         frames[frame];
 
                 }, speed);
